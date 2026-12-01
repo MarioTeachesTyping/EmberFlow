@@ -4,6 +4,7 @@
 
 v0 put 29% night frames in val but 1% in test, and all 9 boxed fires in train.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,19 +31,29 @@ SEQUENCE_SLACK = 1
 
 def summarize_groups(frames: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Count fires, night frames and boxed fires per date group, with each group's shuffle order."""
-    sequences = (frames.groupby("sequence_id")
-                 .agg(night_frames=("is_night", "sum"), frames=("is_night", "size"),
-                      boxed=("has_bbox_sequence", "max"))
-                 .reset_index())
+    sequences = (
+        frames.groupby("sequence_id")
+        .agg(
+            night_frames=("is_night", "sum"),
+            frames=("is_night", "size"),
+            boxed=("has_bbox_sequence", "max"),
+        )
+        .reset_index()
+    )
     sequences["group"] = sequences["sequence_id"].str[:DATE_PREFIX_LENGTH]
-    groups = (sequences.groupby("group")
-              .agg(sequence_count=("sequence_id", "size"),
-                   night_frames=("night_frames", "sum"),
-                   boxed_fires=("boxed", "sum"))
-              .reset_index())
+    groups = (
+        sequences.groupby("group")
+        .agg(
+            sequence_count=("sequence_id", "size"),
+            night_frames=("night_frames", "sum"),
+            boxed_fires=("boxed", "sum"),
+        )
+        .reset_index()
+    )
     shuffled = np.random.default_rng(SEED).permutation(groups["group"].to_numpy())
     groups["shuffle_rank"] = groups["group"].map(
-        {group: rank for rank, group in enumerate(shuffled)})
+        {group: rank for rank, group in enumerate(shuffled)}
+    )
     return sequences, groups
 
 
@@ -77,16 +88,21 @@ def make_split_v1(frames: pd.DataFrame) -> pd.DataFrame:
         add_to_totals(totals, group, split_by_group[group.group])
 
     other_groups = groups[groups["boxed_fires"] == 0].sort_values(
-        ["night_frames", "shuffle_rank"], ascending=[False, True])
+        ["night_frames", "shuffle_rank"], ascending=[False, True]
+    )
     for group in other_groups.itertuples():
-        open_splits = [name for name in FRACTIONS
-                       if totals["sequences"][name] + group.sequence_count
-                       <= sequence_target[name] + SEQUENCE_SLACK] or list(FRACTIONS)
+        open_splits = [
+            name
+            for name in FRACTIONS
+            if totals["sequences"][name] + group.sequence_count
+            <= sequence_target[name] + SEQUENCE_SLACK
+        ] or list(FRACTIONS)
         has_night = group.night_frames > 0
-        scores = {name: (shortfall(night_target[name], totals["night"][name]) if has_night
-                         else 0.0)
-                  + shortfall(sequence_target[name], totals["sequences"][name])
-                  for name in open_splits}
+        scores = {
+            name: (shortfall(night_target[name], totals["night"][name]) if has_night else 0.0)
+            + shortfall(sequence_target[name], totals["sequences"][name])
+            for name in open_splits
+        }
         split_by_group[group.group] = max(scores, key=scores.get)
         add_to_totals(totals, group, split_by_group[group.group])
 
@@ -103,8 +119,10 @@ def main() -> None:
 
     stats = onset_stats()
     buffer_s, buffer_source = choose_buffer(stats, args.buffer_s)
-    print(f"onset labels: {stats['n_labeled']}/{stats['n_rows']} filled; "
-          f"BUFFER_S = {buffer_s} s ({buffer_source})")
+    print(
+        f"onset labels: {stats['n_labeled']}/{stats['n_rows']} filled; "
+        f"BUFFER_S = {buffer_s} s ({buffer_source})"
+    )
 
     frames, _ = load_readable_frames()
     split = make_split_v1(frames)
@@ -130,8 +148,10 @@ def main() -> None:
     (EDA_OUTPUTS / "labeling_rule_v1.json").write_text(json.dumps(rule, indent=2))
 
     split_sizes = split["split"].value_counts().reindex(list(FRACTIONS)).to_dict()
-    print(f"split: {split_sizes} sequences, "
-          f"{split['group'].nunique()} date groups, {crossing_count} crossing splits")
+    print(
+        f"split: {split_sizes} sequences, "
+        f"{split['group'].nunique()} date groups, {crossing_count} crossing splits"
+    )
     print(f"labels: {frame_labels['label'].value_counts().to_dict()}")
     print("\n=== balance per split (v1) ===")
     print(balance_table.to_string())

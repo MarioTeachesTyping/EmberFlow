@@ -5,6 +5,7 @@
 Reads ml/eda/outputs/frame_labels_v1.parquet and the original FIgLib frames.
 Writes ml/evaluation/test_v1/frames/<sequence_id>/<frame>.jpg and ml/evaluation/test_v1/labels.csv.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,8 +42,11 @@ def save_frame(job: tuple[str, str, int, int]) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--labels", default="frame_labels_v1.parquet",
-                        help="which labels file from ml/eda/outputs to take the test split from")
+    parser.add_argument(
+        "--labels",
+        default="frame_labels_v1.parquet",
+        help="which labels file from ml/eda/outputs to take the test split from",
+    )
     parser.add_argument("--size", type=int, default=224, help="frames are saved at size x size")
     parser.add_argument("--quality", type=int, default=95, help="JPEG quality (1 to 100)")
     parser.add_argument("--workers", type=int, default=8, help="processes resizing frames")
@@ -68,8 +72,10 @@ def main() -> None:
     test["smoke"] = test["smoke"].astype("Int64")
     test[LABEL_COLUMNS].to_csv(TEST_SET_DIR / "labels.csv", index=False)
     total_bytes = sum(path.stat().st_size for path in FRAMES_DIR.rglob("*.jpg"))
-    print(f"{len(test)} frames from {test['sequence_id'].nunique()} fires, "
-          f"{total_bytes / 1e6:.1f} MB, quality {args.quality}, {TEST_SET_DIR}")
+    print(
+        f"{len(test)} frames from {test['sequence_id'].nunique()} fires, "
+        f"{total_bytes / 1e6:.1f} MB, quality {args.quality}, {TEST_SET_DIR}"
+    )
 
 
 if __name__ == "__main__":

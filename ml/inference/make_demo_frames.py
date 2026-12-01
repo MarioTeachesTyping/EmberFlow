@@ -5,6 +5,7 @@
 Writes demo_frames/<sequence_id>/<original filename> for every frame of each fire in
 frame_labels_v1.parquet, plus demo_frames/fires.json listing the fires in playback order.
 """
+
 from __future__ import annotations
 
 import argparse

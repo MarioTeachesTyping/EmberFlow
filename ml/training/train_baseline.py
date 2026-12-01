@@ -4,6 +4,7 @@
 
 One whole frame at a time. Ignored frames are left out. Results go to ml/training/runs/<run>/.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -43,14 +44,17 @@ class FrameDataset(Dataset):
         self.targets = frames["smoke"].astype("float32").to_numpy()
         augmentations = (
             [transforms.RandomHorizontalFlip(), transforms.ColorJitter(0.2, 0.2, 0.1)]
-            if train else []
+            if train
+            else []
         )
-        self.transform = transforms.Compose([
-            transforms.Resize((size, size)),
-            *augmentations,
-            transforms.ToTensor(),
-            transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
-        ])
+        self.transform = transforms.Compose(
+            [
+                transforms.Resize((size, size)),
+                *augmentations,
+                transforms.ToTensor(),
+                transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+            ]
+        )
         self.size = size
 
     def __len__(self):
@@ -141,25 +145,42 @@ def train_one_epoch(model, loader, loss_fn, optimizer, scheduler, scaler, device
 
 def make_loader(frames: pd.DataFrame, args: argparse.Namespace, is_train: bool) -> DataLoader:
     """Batches of frames for one split. Only the training loader shuffles."""
-    return DataLoader(FrameDataset(frames, args.size, is_train), batch_size=args.batch_size,
-                      shuffle=is_train, num_workers=args.workers, pin_memory=True,
-                      persistent_workers=True)
+    return DataLoader(
+        FrameDataset(frames, args.size, is_train),
+        batch_size=args.batch_size,
+        shuffle=is_train,
+        num_workers=args.workers,
+        pin_memory=True,
+        persistent_workers=True,
+    )
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--labels", default="frame_labels_v1.parquet",
-                        help="which labels file from ml/eda/outputs to train on")
-    parser.add_argument("--run", default="v1_buf300",
-                        help="name of the run folder; v1 = split v1, buf300 = 300 s buffer")
-    parser.add_argument("--epochs", type=int, default=12,
-                        help="how many times to go through all the training frames")
+    parser.add_argument(
+        "--labels",
+        default="frame_labels_v1.parquet",
+        help="which labels file from ml/eda/outputs to train on",
+    )
+    parser.add_argument(
+        "--run",
+        default="v1_buf300",
+        help="name of the run folder; v1 = split v1, buf300 = 300 s buffer",
+    )
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=12,
+        help="how many times to go through all the training frames",
+    )
     parser.add_argument("--batch-size", type=int, default=64, help="frames per training step")
     parser.add_argument("--lr", type=float, default=3e-4, help="peak learning rate")
-    parser.add_argument("--size", type=int, default=224,
-                        help="frames are resized to size x size pixels")
-    parser.add_argument("--workers", type=int, default=8,
-                        help="CPU processes loading images in the background")
+    parser.add_argument(
+        "--size", type=int, default=224, help="frames are resized to size x size pixels"
+    )
+    parser.add_argument(
+        "--workers", type=int, default=8, help="CPU processes loading images in the background"
+    )
     return parser.parse_args()
 
 
@@ -169,9 +190,11 @@ def main() -> None:
 
     run_dir = RUNS / args.run
     run_dir.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
-                        handlers=[logging.FileHandler(run_dir / "train.log"),
-                                  logging.StreamHandler()])
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(message)s",
+        handlers=[logging.FileHandler(run_dir / "train.log"), logging.StreamHandler()],
+    )
     log = logging.info
     torch.manual_seed(SEED)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -180,31 +203,42 @@ def main() -> None:
     buffer_s = int(frame_labels["buffer_s"].iloc[0])
     labeled = frame_labels[frame_labels["label"] != "ignore"].reset_index(drop=True)
     splits = {name: labeled[labeled["split"] == name].reset_index(drop=True) for name in SPLITS}
-    log(f"run={args.run} labels={args.labels} buffer_s={buffer_s} device={device} "
-        + " ".join(f"{name}={len(frames)}" for name, frames in splits.items()))
+    log(
+        f"run={args.run} labels={args.labels} buffer_s={buffer_s} device={device} "
+        + " ".join(f"{name}={len(frames)}" for name, frames in splits.items())
+    )
 
     loaders = {name: make_loader(frames, args, name == "train") for name, frames in splits.items()}
 
     model = build_model().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=WEIGHT_DECAY)
-    scheduler = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=args.lr,
-                                                    epochs=args.epochs,
-                                                    steps_per_epoch=len(loaders["train"]))
+    scheduler = torch.optim.lr_scheduler.OneCycleLR(
+        optimizer, max_lr=args.lr, epochs=args.epochs, steps_per_epoch=len(loaders["train"])
+    )
     scaler = torch.amp.GradScaler(enabled=device.type == "cuda")
     loss_fn = nn.BCEWithLogitsLoss()
 
     best_f1, history = -1.0, []
     for epoch in range(1, args.epochs + 1):
         started = time.time()
-        train_loss = train_one_epoch(model, loaders["train"], loss_fn, optimizer, scheduler,
-                                     scaler, device)
-        val_metrics = frame_metrics(splits["val"]["smoke"].to_numpy(),
-                                    predict(model, loaders["val"], device))
-        history.append({"epoch": epoch, "train_loss": train_loss,
-                        **{f"val_{key}": value for key, value in val_metrics.items()},
-                        "sec": time.time() - started})
-        log(f"epoch {epoch}/{args.epochs} loss={train_loss:.4f} val_f1={val_metrics['f1']:.4f} "
-            f"val_acc={val_metrics['accuracy']:.4f} ({time.time() - started:.0f}s)")
+        train_loss = train_one_epoch(
+            model, loaders["train"], loss_fn, optimizer, scheduler, scaler, device
+        )
+        val_metrics = frame_metrics(
+            splits["val"]["smoke"].to_numpy(), predict(model, loaders["val"], device)
+        )
+        history.append(
+            {
+                "epoch": epoch,
+                "train_loss": train_loss,
+                **{f"val_{key}": value for key, value in val_metrics.items()},
+                "sec": time.time() - started,
+            }
+        )
+        log(
+            f"epoch {epoch}/{args.epochs} loss={train_loss:.4f} val_f1={val_metrics['f1']:.4f} "
+            f"val_acc={val_metrics['accuracy']:.4f} ({time.time() - started:.0f}s)"
+        )
         pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
         if val_metrics["f1"] > best_f1:
             best_f1 = val_metrics["f1"]

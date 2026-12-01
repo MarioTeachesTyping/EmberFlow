@@ -98,8 +98,9 @@ def scan_archive(archive_path: Path) -> dict:
     except (tarfile.TarError, OSError, EOFError) as scan_error:
         error = f"{type(scan_error).__name__}: {scan_error}"
 
-    offsets = np.array([parsed["offset_s"] for name in jpeg_names
-                        if (parsed := parse_frame_name(name))])
+    offsets = np.array(
+        [parsed["offset_s"] for name in jpeg_names if (parsed := parse_frame_name(name))]
+    )
     return {
         "sequence_id": archive_path.stem,
         **parse_sequence_name(archive_path.stem),
@@ -135,11 +136,12 @@ def build_sequence_index(workers: int = 8) -> pd.DataFrame:
 def list_frames(sequence_id: str) -> pd.DataFrame:
     """The frames of one sequence in time order."""
     with tarfile.open(TAR_DIR / f"{sequence_id}.tgz", "r:gz") as archive:
-        jpeg_names = [name for name in archive.getnames()
-                      if name.lower().endswith(JPEG_SUFFIXES)]
-    rows = [{"sequence_id": sequence_id, "member": name, "frame": name.rsplit("/", 1)[-1],
-             **parsed}
-            for name in jpeg_names if (parsed := parse_frame_name(name))]
+        jpeg_names = [name for name in archive.getnames() if name.lower().endswith(JPEG_SUFFIXES)]
+    rows = [
+        {"sequence_id": sequence_id, "member": name, "frame": name.rsplit("/", 1)[-1], **parsed}
+        for name in jpeg_names
+        if (parsed := parse_frame_name(name))
+    ]
     frames = pd.DataFrame(rows).sort_values("offset_s", ignore_index=True)
     frames["after_ignition"] = frames["offset_s"] >= 0
     return frames
@@ -219,9 +221,11 @@ def main() -> None:
     plot_frames_hist(index, EDA_OUTPUTS / "frames_per_sequence_hist.png")
     plot_offset_balance(index, EDA_OUTPUTS / "ignition_balance_scatter.png")
 
-    print(f"{len(index)} sequences, {index['n_frames'].sum()} frames, "
-          f"{index['has_bbox_labels'].sum()} box-labeled, "
-          f"{index['error'].notna().sum()} archives with errors")
+    print(
+        f"{len(index)} sequences, {index['n_frames'].sum()} frames, "
+        f"{index['has_bbox_labels'].sum()} box-labeled, "
+        f"{index['error'].notna().sum()} archives with errors"
+    )
     print(f"wrote sequence_index.csv/.parquet and 3 figures to {EDA_OUTPUTS}")
 
 

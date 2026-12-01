@@ -7,6 +7,7 @@ the five payload fields from docs/api/contracts.md section 3.2. The /demo routes
 the demo fires' frames. EMBERFLOW_MODEL picks the model under ml/models (default
 mobilenetv3-small/v1_buf300) and EMBERFLOW_DEVICE picks cpu or cuda (default cpu).
 """
+
 from __future__ import annotations
 
 import io
@@ -90,11 +91,13 @@ def load_model(name: str, device: torch.device) -> tuple[torch.nn.Module, int]:
 
 def make_transform(size: int) -> transforms.Compose:
     """The same resize and normalization the model saw on val and test frames."""
-    return transforms.Compose([
-        transforms.Resize((size, size)),
-        transforms.ToTensor(),
-        transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
-    ])
+    return transforms.Compose(
+        [
+            transforms.Resize((size, size)),
+            transforms.ToTensor(),
+            transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+        ]
+    )
 
 
 def read_image(data: bytes, size: int) -> Image.Image:
@@ -200,7 +203,8 @@ def demo_fire_frames(fire_id: str) -> list[DemoFrame]:
     if fire is None:
         raise HTTPException(404, f"unknown demo fire: {fire_id}")
     return [
-        DemoFrame(index=index, offset_s=frame["offset_s"],
-                  url=f"/demo/frames/{fire_id}/{frame['file']}")
+        DemoFrame(
+            index=index, offset_s=frame["offset_s"], url=f"/demo/frames/{fire_id}/{frame['file']}"
+        )
         for index, frame in enumerate(fire["frames"])
     ]

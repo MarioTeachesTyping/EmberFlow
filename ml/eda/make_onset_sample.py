@@ -4,6 +4,7 @@
 
 It refuses to overwrite the file, so hand labels can't get wiped.
 """
+
 import pandas as pd
 from paths import FIGLIB_DIR, ONSET_LABELS, REPO_ROOT, SEQUENCE_INDEX
 
@@ -24,9 +25,11 @@ def frame_dir(sequence_id: str) -> str:
 def usable_sequences() -> pd.DataFrame:
     """Fires with enough frames, readable names and no archive error."""
     sequences = pd.read_csv(SEQUENCE_INDEX)
-    return sequences[(sequences.n_frames >= MIN_FRAMES)
-                     & (sequences.n_unparsed_frames == 0)
-                     & sequences.error.isna()]
+    return sequences[
+        (sequences.n_frames >= MIN_FRAMES)
+        & (sequences.n_unparsed_frames == 0)
+        & sequences.error.isna()
+    ]
 
 
 def pick_sample(candidates: pd.DataFrame) -> tuple[pd.DataFrame, int]:
@@ -35,7 +38,8 @@ def pick_sample(candidates: pd.DataFrame) -> tuple[pd.DataFrame, int]:
     rest = candidates[~candidates.has_bbox_labels]
 
     per_site = rest.groupby("site", group_keys=False).apply(
-        lambda site_rows: site_rows.sample(1, random_state=SEED))
+        lambda site_rows: site_rows.sample(1, random_state=SEED)
+    )
     fill_count = max(SAMPLE_SIZE - len(boxed) - len(per_site), 0)
     per_site = per_site.sample(min(len(per_site), SAMPLE_SIZE - len(boxed)), random_state=SEED)
     fill = rest.drop(per_site.index).sample(fill_count, random_state=SEED)
@@ -46,16 +50,18 @@ def pick_sample(candidates: pd.DataFrame) -> tuple[pd.DataFrame, int]:
 
 def label_sheet(sample: pd.DataFrame) -> pd.DataFrame:
     """The labeling table: fire info plus blank columns to fill in by hand."""
-    return pd.DataFrame({
-        "sequence_id": sample.sequence_id,
-        "site": sample.site,
-        "camera": sample.camera,
-        "has_bbox_labels": sample.has_bbox_labels,
-        "frame_dir": [frame_dir(sequence_id) for sequence_id in sample.sequence_id],
-        "first_visible_offset_s": "",
-        "confidence": "",
-        "notes": "",
-    })
+    return pd.DataFrame(
+        {
+            "sequence_id": sample.sequence_id,
+            "site": sample.site,
+            "camera": sample.camera,
+            "has_bbox_labels": sample.has_bbox_labels,
+            "frame_dir": [frame_dir(sequence_id) for sequence_id in sample.sequence_id],
+            "first_visible_offset_s": "",
+            "confidence": "",
+            "notes": "",
+        }
+    )
 
 
 def main() -> None:
@@ -68,8 +74,10 @@ def main() -> None:
         raise SystemExit(f"{ONSET_LABELS} already exists; not overwriting hand labels.")
     labels.to_csv(ONSET_LABELS, index=False)
     missing_dir_count = (labels.frame_dir == "").sum()
-    print(f"wrote {len(labels)} rows to {ONSET_LABELS}  "
-          f"(boxed={boxed_count}, missing dirs={missing_dir_count})")
+    print(
+        f"wrote {len(labels)} rows to {ONSET_LABELS}  "
+        f"(boxed={boxed_count}, missing dirs={missing_dir_count})"
+    )
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 Before ignition = no smoke, BUFFER_S or more after = smoke, the gap in between is ignored.
 Fires from the same date stay in the same split, so nothing leaks between them.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,8 +48,10 @@ def choose_buffer(stats: dict, override: int | None) -> tuple[int, str]:
     if override is not None:
         return override, "override (--buffer-s)"
     if stats["n_labeled"] < MIN_LABELED:
-        print(f"WARNING: only {stats['n_labeled']} onset rows labeled (< {MIN_LABELED}); "
-              f"using fallback BUFFER_S={DEFAULT_BUFFER_S} s")
+        print(
+            f"WARNING: only {stats['n_labeled']} onset rows labeled (< {MIN_LABELED}); "
+            f"using fallback BUFFER_S={DEFAULT_BUFFER_S} s"
+        )
         return DEFAULT_BUFFER_S, f"fallback (< {MIN_LABELED} labels)"
     rounded_up = int(math.ceil(stats["p75_s"] / float(BUFFER_STEP_S)) * BUFFER_STEP_S)
     return max(BUFFER_STEP_S, rounded_up), "p75 of onset delay, rounded up to 60 s"
@@ -73,8 +76,9 @@ def make_split(sequence_ids: pd.Series) -> pd.DataFrame:
     sequence_counts = {split_name: 0 for split_name in FRACTIONS}
     split_by_group = {}
     for group in group_order:
-        split_name = max(FRACTIONS, key=lambda name: (FRACTIONS[name] * total_sequences
-                                                      - sequence_counts[name]))
+        split_name = max(
+            FRACTIONS, key=lambda name: FRACTIONS[name] * total_sequences - sequence_counts[name]
+        )
         split_by_group[group] = split_name
         sequence_counts[split_name] += int(group_sizes[group])
     split["split"] = split["group"].map(split_by_group)
@@ -85,8 +89,9 @@ def label_frames(frames: pd.DataFrame, split: pd.DataFrame, buffer_s: int) -> pd
     """Add the split and a label (no_smoke / smoke / ignore) to every frame."""
     frame_labels = frames.merge(split[["sequence_id", "split"]], on="sequence_id", how="left")
     offset_s = frame_labels["offset_s"]
-    frame_labels["label"] = np.where(offset_s < 0, "no_smoke",
-                                     np.where(offset_s >= buffer_s, "smoke", "ignore"))
+    frame_labels["label"] = np.where(
+        offset_s < 0, "no_smoke", np.where(offset_s >= buffer_s, "smoke", "ignore")
+    )
     frame_labels["smoke"] = frame_labels["label"].map(SMOKE_BY_LABEL).astype("Int8")
     frame_labels["buffer_s"] = buffer_s
     return frame_labels
@@ -97,16 +102,18 @@ def balance(frame_labels: pd.DataFrame) -> pd.DataFrame:
     labeled = frame_labels[frame_labels["label"] != "ignore"]
     ignored = frame_labels[frame_labels["label"] == "ignore"]
     sequences = frame_labels.drop_duplicates("sequence_id")
-    table = pd.DataFrame({
-        "sequences": sequences.groupby("split").size(),
-        "frames": frame_labels.groupby("split").size(),
-        "labeled_frames": labeled.groupby("split").size(),
-        "smoke_share": labeled.groupby("split")["smoke"].mean().round(3),
-        "ignore_frames": ignored.groupby("split").size(),
-        "sites": sequences.groupby("split")["site"].nunique(),
-        "night_share": frame_labels.groupby("split")["is_night"].mean().round(3),
-        "box_sequences": sequences.groupby("split")["has_bbox_sequence"].sum(),
-    }).reindex(list(FRACTIONS))
+    table = pd.DataFrame(
+        {
+            "sequences": sequences.groupby("split").size(),
+            "frames": frame_labels.groupby("split").size(),
+            "labeled_frames": labeled.groupby("split").size(),
+            "smoke_share": labeled.groupby("split")["smoke"].mean().round(3),
+            "ignore_frames": ignored.groupby("split").size(),
+            "sites": sequences.groupby("split")["site"].nunique(),
+            "night_share": frame_labels.groupby("split")["is_night"].mean().round(3),
+            "box_sequences": sequences.groupby("split")["has_bbox_sequence"].sum(),
+        }
+    ).reindex(list(FRACTIONS))
     return table.fillna(0)
 
 
@@ -119,8 +126,10 @@ def main() -> None:
     stats = onset_stats()
     print(f"onset labels: {stats['n_labeled']}/{stats['n_rows']} rows filled")
     if stats["n_labeled"]:
-        print(f"onset delay (s): median={stats['median_s']:.0f}  p75={stats['p75_s']:.0f}  "
-              f"p90={stats['p90_s']:.0f}")
+        print(
+            f"onset delay (s): median={stats['median_s']:.0f}  p75={stats['p75_s']:.0f}  "
+            f"p90={stats['p90_s']:.0f}"
+        )
     buffer_s, buffer_source = choose_buffer(stats, args.buffer_s)
     print(f"BUFFER_S = {buffer_s} s ({buffer_source})")
 
@@ -149,8 +158,7 @@ def main() -> None:
     print(f"labels: {frame_labels['label'].value_counts().to_dict()}")
     print("\n=== balance per split ===")
     print(balance(frame_labels).to_string())
-    print(f"\nwrote split_v0.csv, frame_labels_v0.parquet, labeling_rule_v0.json "
-          f"to {EDA_OUTPUTS}")
+    print(f"\nwrote split_v0.csv, frame_labels_v0.parquet, labeling_rule_v0.json to {EDA_OUTPUTS}")
 
 
 if __name__ == "__main__":

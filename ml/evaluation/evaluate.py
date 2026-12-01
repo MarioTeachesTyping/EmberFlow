@@ -5,6 +5,7 @@
 Loads ml/models/<model>/model.pt (or --weights <path>).
 Writes ml/evaluation/results/<model with / as ->.json.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -91,8 +92,10 @@ def print_table(metrics: dict) -> None:
         ("missed", fire["missed"]),
         ("fires with false alarm", fire["fires_with_false_alarm"]),
         ("median TTD (min)", f"{fire['median_ttd_min']:.2f}"),
-        ("pre-ignition flagged",
-         f"{metrics['pre_ignition_flagged']} of {metrics['pre_ignition_frames']}"),
+        (
+            "pre-ignition flagged",
+            f"{metrics['pre_ignition_flagged']} of {metrics['pre_ignition_frames']}",
+        ),
     ]
     width = max(len(name) for name, _ in rows)
     for name, value in rows:
@@ -101,15 +104,21 @@ def print_table(metrics: dict) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default="mobilenetv3-small/v1_buf300",
-                        help="folder under ml/models holding model.pt; also names the results")
-    parser.add_argument("--weights", type=Path,
-                        help="checkpoint to load instead of ml/models/<model>/model.pt")
-    parser.add_argument("--device", choices=["cpu", "cuda"],
-                        default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument(
+        "--model",
+        default="mobilenetv3-small/v1_buf300",
+        help="folder under ml/models holding model.pt; also names the results",
+    )
+    parser.add_argument(
+        "--weights", type=Path, help="checkpoint to load instead of ml/models/<model>/model.pt"
+    )
+    parser.add_argument(
+        "--device", choices=["cpu", "cuda"], default="cuda" if torch.cuda.is_available() else "cpu"
+    )
     parser.add_argument("--batch-size", type=int, default=128, help="frames per forward pass")
-    parser.add_argument("--workers", type=int, default=4,
-                        help="CPU processes loading images in the background")
+    parser.add_argument(
+        "--workers", type=int, default=4, help="CPU processes loading images in the background"
+    )
     return parser.parse_args()
 
 
@@ -119,13 +128,22 @@ def main() -> None:
     device = torch.device(args.device)
     weights = args.weights or MODELS_DIR / args.model / "model.pt"
     frames = load_test_frames()
-    loader = DataLoader(FrameDataset(frames, IMAGE_SIZE, train=False),
-                        batch_size=args.batch_size, num_workers=args.workers)
+    loader = DataLoader(
+        FrameDataset(frames, IMAGE_SIZE, train=False),
+        batch_size=args.batch_size,
+        num_workers=args.workers,
+    )
     frames["prob"] = predict_fp32(load_model(weights, device), loader, device)
 
-    metrics = {"model": args.model, "weights": str(weights), "test_set": "test_v1",
-               "device": args.device, "dtype": "float32", "frames": len(frames),
-               **summarize(frames)}
+    metrics = {
+        "model": args.model,
+        "weights": str(weights),
+        "test_set": "test_v1",
+        "device": args.device,
+        "dtype": "float32",
+        "frames": len(frames),
+        **summarize(frames),
+    }
     RESULTS_DIR.mkdir(exist_ok=True)
     results_path = RESULTS_DIR / f"{args.model.replace('/', '-')}.json"
     results_path.write_text(json.dumps(metrics, indent=2, default=float))

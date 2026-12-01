@@ -5,6 +5,7 @@
 Needs ml/models/mobilenetv3-small/v1_buf300/model.pt, test_predictions.csv from
 ml/training/runs/v1_buf300, the FIgLib frames and ml/inference/demo_frames.
 """
+
 import json
 import sys
 from pathlib import Path
@@ -36,8 +37,9 @@ def sample_frames(count: int = 6) -> pd.DataFrame:
 def post_frame(path: Path, **form) -> dict:
     """POST one frame to /predict and return the JSON body."""
     with open(path, "rb") as image:
-        response = client.post("/predict", files={"image": (path.name, image, "image/jpeg")},
-                               data=form)
+        response = client.post(
+            "/predict", files={"image": (path.name, image, "image/jpeg")}, data=form
+        )
     assert response.status_code == 200, response.text
     return response.json()
 

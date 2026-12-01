@@ -4,6 +4,7 @@
 
 Writes frame_table.parquet, a 200-row sample CSV, and excluded_sequences.csv (what was dropped).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,9 +25,23 @@ STATS_WIDTH, STATS_HEIGHT = 640, 480
 MIN_FRAMES = 2
 
 COLUMNS = [
-    "sequence_id", "camera", "site", "path", "unix_ts", "offset_s", "minutes_from_ignition",
-    "local_hour", "is_night", "width", "height", "has_bbox_sequence", "label_time",
-    "mean_brightness", "contrast", "blur", "read_error",
+    "sequence_id",
+    "camera",
+    "site",
+    "path",
+    "unix_ts",
+    "offset_s",
+    "minutes_from_ignition",
+    "local_hour",
+    "is_night",
+    "width",
+    "height",
+    "has_bbox_sequence",
+    "label_time",
+    "mean_brightness",
+    "contrast",
+    "blur",
+    "read_error",
 ]
 LOG_COLUMNS = ["sequence_id", "status", "reason", "n_frames_dropped"]
 
@@ -65,8 +80,12 @@ def decode_plus_sign(file_name: str) -> str:
 
 def log_entry(sequence_id: str, status: str, reason: str, frames_dropped: int = 0) -> dict:
     """One row for excluded_sequences.csv."""
-    return {"sequence_id": sequence_id, "status": status, "reason": reason,
-            "n_frames_dropped": frames_dropped}
+    return {
+        "sequence_id": sequence_id,
+        "status": status,
+        "reason": reason,
+        "n_frames_dropped": frames_dropped,
+    }
 
 
 def list_sequence(sequence: pd.Series) -> tuple[list[dict], dict | None]:
@@ -119,19 +138,25 @@ def list_sequence(sequence: pd.Series) -> tuple[list[dict], dict | None]:
             duplicate_count,
         )
     if unparsed_paths:
-        log = log_entry(sequence_id, "partial",
-                        f"dropped frames without offset in name, e.g. {unparsed_paths[0].name}",
-                        len(unparsed_paths))
+        log = log_entry(
+            sequence_id,
+            "partial",
+            f"dropped frames without offset in name, e.g. {unparsed_paths[0].name}",
+            len(unparsed_paths),
+        )
 
-    rows = [{
-        "sequence_id": sequence_id,
-        "camera": sequence.camera,
-        "site": sequence.site,
-        "path": path.relative_to(REPO_ROOT).as_posix(),
-        "unix_ts": parsed_name["unix_ts"],
-        "offset_s": parsed_name["offset_s"],
-        "has_bbox_sequence": bool(sequence.has_bbox_labels),
-    } for path, parsed_name in unique_frames]
+    rows = [
+        {
+            "sequence_id": sequence_id,
+            "camera": sequence.camera,
+            "site": sequence.site,
+            "path": path.relative_to(REPO_ROOT).as_posix(),
+            "unix_ts": parsed_name["unix_ts"],
+            "offset_s": parsed_name["offset_s"],
+            "has_bbox_sequence": bool(sequence.has_bbox_labels),
+        }
+        for path, parsed_name in unique_frames
+    ]
     return rows, log
 
 
@@ -163,8 +188,9 @@ def main() -> None:
     """Build the frame table and write it to ml/eda/outputs."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--workers", type=int, default=16)
-    parser.add_argument("--limit", type=int, default=0,
-                        help="only do the first N sequences, for a quick test run")
+    parser.add_argument(
+        "--limit", type=int, default=0, help="only do the first N sequences, for a quick test run"
+    )
     args = parser.parse_args()
     started = time.time()
 
@@ -179,8 +205,11 @@ def main() -> None:
         if log:
             logs.append(log)
     frames = pd.DataFrame(rows)
-    print(f"listed {len(frames)} frames from {frames.sequence_id.nunique()} sequences "
-          f"in {time.time() - started:.1f} s", flush=True)
+    print(
+        f"listed {len(frames)} frames from {frames.sequence_id.nunique()} sequences "
+        f"in {time.time() - started:.1f} s",
+        flush=True,
+    )
 
     frames = add_image_stats(frames, args.workers)
     frames = add_time_columns(frames)
@@ -195,11 +224,15 @@ def main() -> None:
     excluded.to_csv(EDA_OUTPUTS / "excluded_sequences.csv", index=False)
 
     excluded_count = sum(1 for log in logs if log["status"] == "excluded")
-    print(f"rows: {len(frames)}  sequences: {frames.sequence_id.nunique()}  "
-          f"excluded: {excluded_count}  partial/note: {len(logs) - excluded_count}  "
-          f"read errors: {frames.read_error.notna().sum()}")
-    print(f"label_time=1 share: {frames.label_time.mean():.3f}  "
-          f"night share: {frames.is_night.mean():.3f}")
+    print(
+        f"rows: {len(frames)}  sequences: {frames.sequence_id.nunique()}  "
+        f"excluded: {excluded_count}  partial/note: {len(logs) - excluded_count}  "
+        f"read errors: {frames.read_error.notna().sum()}"
+    )
+    print(
+        f"label_time=1 share: {frames.label_time.mean():.3f}  "
+        f"night share: {frames.is_night.mean():.3f}"
+    )
     print(frames[["mean_brightness", "contrast", "blur"]].describe().round(1).to_string())
     print(f"total runtime: {time.time() - started:.1f} s")
 

@@ -4,6 +4,7 @@
 
 Covers 1 min before to 20 min after ignition. Also writes an index.html to scroll through them.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -112,22 +113,28 @@ def main() -> None:
     started = time.time()
     OUT.mkdir(parents=True, exist_ok=True)
     sequence_ids = list(pd.read_csv(ONSET_LABELS, dtype=str)["sequence_id"])
-    to_build = [sequence_id for sequence_id in sequence_ids
-                if args.force or not (OUT / f"{sequence_id}.jpg").exists()]
+    to_build = [
+        sequence_id
+        for sequence_id in sequence_ids
+        if args.force or not (OUT / f"{sequence_id}.jpg").exists()
+    ]
     with Pool(args.workers) as pool:
         built = {result[0]: result for result in pool.imap_unordered(make_sheet, to_build)}
 
-    results = [built.get(sequence_id) or (sequence_id, len(sequence_frames(sequence_id)), None)
-               for sequence_id in sequence_ids]
+    results = [
+        built.get(sequence_id) or (sequence_id, len(sequence_frames(sequence_id)), None)
+        for sequence_id in sequence_ids
+    ]
     write_index(results)
 
-    on_disk_count = sum(1 for sequence_id in sequence_ids
-                        if (OUT / f"{sequence_id}.jpg").exists())
+    on_disk_count = sum(1 for sequence_id in sequence_ids if (OUT / f"{sequence_id}.jpg").exists())
     for sequence_id, _, error in results:
         if error:
             print(f"  FAILED {sequence_id}: {error}")
-    print(f"sheets on disk: {on_disk_count}/{len(sequence_ids)} (built this run: {len(to_build)}) "
-          f"in {time.time() - started:.1f} s -> {OUT}")
+    print(
+        f"sheets on disk: {on_disk_count}/{len(sequence_ids)} (built this run: {len(to_build)}) "
+        f"in {time.time() - started:.1f} s -> {OUT}"
+    )
 
 
 if __name__ == "__main__":
