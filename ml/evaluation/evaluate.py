@@ -47,9 +47,12 @@ def load_test_frames() -> pd.DataFrame:
 
 
 def load_model(weights: Path, device: torch.device) -> nn.Module:
-    """Build MobileNetV3-Small and load a checkpoint saved by train_baseline."""
-    model = build_model()
+    """Load a train_baseline checkpoint; stop if it was trained at a size other than 224 px."""
     checkpoint = torch.load(weights, map_location="cpu")
+    size = int(checkpoint.get("args", {}).get("size", IMAGE_SIZE))
+    if size != IMAGE_SIZE:
+        raise SystemExit(f"{weights} was trained at {size} px, but test_v1 is {IMAGE_SIZE} px")
+    model = build_model(pretrained=False)
     model.load_state_dict(checkpoint["model"])
     return model.to(device).eval()
 
@@ -77,6 +80,11 @@ def summarize(frames: pd.DataFrame) -> dict:
     }
 
 
+def format_minutes(minutes: float | None) -> str:
+    """Two decimals, or n/a when no fire was detected."""
+    return "n/a" if minutes is None else f"{minutes:.2f}"
+
+
 def print_table(metrics: dict) -> None:
     """Compact plain-text table of the headline numbers."""
     frame, night, fire = metrics["test_frame"], metrics["test_frame_night"], metrics["test_fire"]
@@ -91,7 +99,7 @@ def print_table(metrics: dict) -> None:
         ("detected", fire["detected"]),
         ("missed", fire["missed"]),
         ("fires with false alarm", fire["fires_with_false_alarm"]),
-        ("median TTD (min)", f"{fire['median_ttd_min']:.2f}"),
+        ("median TTD (min)", format_minutes(fire["median_ttd_min"])),
         (
             "pre-ignition flagged",
             f"{metrics['pre_ignition_flagged']} of {metrics['pre_ignition_frames']}",

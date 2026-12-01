@@ -84,7 +84,7 @@ class DemoFrame(BaseModel):
 def load_model(name: str, device: torch.device) -> tuple[torch.nn.Module, int]:
     """Load ml/models/<name>/model.pt and return the model in eval mode plus its input size."""
     checkpoint = torch.load(MODELS_DIR / name / "model.pt", map_location=device)
-    model = build_model()
+    model = build_model(pretrained=False)
     model.load_state_dict(checkpoint["model"])
     return model.to(device).eval(), int(checkpoint["args"]["size"])
 

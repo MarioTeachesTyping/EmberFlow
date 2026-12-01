@@ -66,9 +66,10 @@ class FrameDataset(Dataset):
         return self.transform(image.convert("RGB")), self.targets[index]
 
 
-def build_model() -> nn.Module:
-    """MobileNetV3-Small from ImageNet with its last layer swapped for one smoke output."""
-    model = models.mobilenet_v3_small(weights=models.MobileNet_V3_Small_Weights.IMAGENET1K_V1)
+def build_model(pretrained: bool = True) -> nn.Module:
+    """MobileNetV3-Small with one smoke output; ImageNet weights only when training starts."""
+    weights = models.MobileNet_V3_Small_Weights.IMAGENET1K_V1 if pretrained else None
+    model = models.mobilenet_v3_small(weights=weights)
     model.classifier[3] = nn.Linear(model.classifier[3].in_features, 1)
     return model
 
