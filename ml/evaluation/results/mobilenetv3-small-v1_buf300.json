@@ -1,0 +1,30 @@
+{
+  "model": "mobilenetv3-small/v1_buf300",
+  "weights": "D:\\myRepos\\EmberFlow\\ml\\models\\mobilenetv3-small\\v1_buf300\\model.pt",
+  "test_set": "test_v1",
+  "device": "cpu",
+  "dtype": "float32",
+  "frames": 5838,
+  "test_frame": {
+    "accuracy": 0.6522781774580336,
+    "precision": 0.630646910010842,
+    "recall": 0.6338539774791137,
+    "f1": 0.6322463768115942
+  },
+  "test_frame_night": {
+    "accuracy": 0.7934362934362934,
+    "precision": 0.8527918781725888,
+    "recall": 0.6829268292682927,
+    "f1": 0.7584650112866818
+  },
+  "test_fire": {
+    "fires": 79,
+    "detected": 70,
+    "missed": 9,
+    "fires_with_false_alarm": 52,
+    "mean_ttd_min": 8.851666666666667,
+    "median_ttd_min": 6.0
+  },
+  "pre_ignition_flagged": 1022,
+  "pre_ignition_frames": 3085
+}

@@ -62,6 +62,7 @@ yarn-error.log*
 *.safetensors
 *.hef
 *.ncnn.bin
+!ml/models/**/model.pt
 # Video and image datasets
 *.mp4
 *.avi
@@ -86,3 +87,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# ML generated output (EDA tables, figures, contact sheets; training runs)
+ml/eda/outputs/
+ml/training/runs/
