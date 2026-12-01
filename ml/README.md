@@ -7,6 +7,7 @@ Smoke-detection models, inference wrappers used by the edge agent, and evaluatio
 
 ## Planned contents
 
+- `eda/` — exploratory analysis of FIgLib (data stays in git-ignored `datasets/`)
 - `models/` — model cards / download instructions (no weights in Git)
 - `training/` — fine-tuning scripts for pretrained starting points
 - `inference/` — common inference interface returning prediction, confidence, model version, latency

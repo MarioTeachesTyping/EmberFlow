@@ -86,3 +86,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# ML generated output (EDA tables, figures, contact sheets; training runs)
+ml/eda/outputs/
+ml/training/runs/
