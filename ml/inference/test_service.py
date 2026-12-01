@@ -2,7 +2,8 @@
 
     .venv\\Scripts\\python -m pytest ml\\inference -q
 
-Needs ml/training/runs/v1_buf300 (best.pt and test_predictions.csv) and the FIgLib frames.
+Needs ml/models/mobilenetv3-small/v1_buf300/model.pt, test_predictions.csv from
+ml/training/runs/v1_buf300, the FIgLib frames and ml/inference/demo_frames.
 """
 import json
 import sys
@@ -15,10 +16,10 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import service
-from train_baseline import FrameDataset
+from train_baseline import RUNS, FrameDataset
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-TEST_PREDICTIONS = service.RUNS / service.RUN / "test_predictions.csv"
+TEST_PREDICTIONS = RUNS / "v1_buf300" / "test_predictions.csv"
 DETECTION_FIXTURE = REPO_ROOT / "testing" / "fixtures" / "contracts" / "valid" / "detection.json"
 
 client = TestClient(service.app)
@@ -45,6 +46,13 @@ def test_health():
     """/health answers ok with the model version."""
     body = client.get("/health").json()
     assert body == {"status": "ok", "model_version": service.MODEL_VERSION, "device": "cpu"}
+
+
+def test_loads_the_default_model_from_ml_models():
+    """With no EMBERFLOW_MODEL set, the service serves ml/models/mobilenetv3-small/v1_buf300."""
+    assert service.MODEL_NAME == "mobilenetv3-small/v1_buf300"
+    assert service.MODEL_VERSION == "mobilenetv3-small-v1_buf300"
+    assert (service.MODELS_DIR / service.MODEL_NAME / "model.pt").is_file()
 
 
 def test_payload_has_the_contract_fields():
@@ -86,3 +94,66 @@ def test_rejects_an_empty_upload():
     """An empty file gets a 400."""
     response = client.post("/predict", files={"image": ("empty.jpg", b"", "image/jpeg")})
     assert response.status_code == 400
+
+
+def test_demo_fires_in_playback_order():
+    """/demo/fires lists the 3 working fires, then the broken one, without frame arrays."""
+    fires = client.get("/demo/fires").json()
+    assert [fire["id"] for fire in fires] == [
+        "20161113_FIRE_bm-w-mobo-c",
+        "20180612_FIRE_rm-w-mobo-c",
+        "20220210-EmeraldFire-stgo-w-mobo-c",
+        "20160619_FIRE_om-e-mobo-c",
+    ]
+    assert [fire["kind"] for fire in fires] == ["working", "working", "working", "broken"]
+    assert [fire["night"] for fire in fires] == [False, False, True, False]
+    for fire in fires:
+        assert "frames" not in fire
+        assert fire["frame_count"] == 81
+        assert fire["first_after_ignition_index"] == 40
+
+
+def test_demo_frames_for_one_fire():
+    """A fire's frames come back in time order with URLs under /demo/frames."""
+    fire_id = "20161113_FIRE_bm-w-mobo-c"
+    frames = client.get(f"/demo/fires/{fire_id}/frames").json()
+    assert [frame["index"] for frame in frames] == list(range(81))
+    offsets = [frame["offset_s"] for frame in frames]
+    assert offsets == sorted(offsets)
+    assert offsets[0] == -2400 and offsets[40] == 0 and offsets[-1] == 2400
+    assert all(frame["url"].startswith(f"/demo/frames/{fire_id}/") for frame in frames)
+
+
+def test_demo_frames_unknown_fire():
+    """An unknown fire id gets a 404."""
+    response = client.get("/demo/fires/no-such-fire/frames")
+    assert response.status_code == 404
+    assert "unknown demo fire" in response.json()["detail"]
+
+
+def test_demo_frame_url_serves_a_jpeg():
+    """A frame URL from the frames list returns the JPEG, and /predict accepts it."""
+    url = client.get("/demo/fires/20160619_FIRE_om-e-mobo-c/frames").json()[0]["url"]
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    scored = client.post("/predict", files={"image": ("frame.jpg", response.content, "image/jpeg")})
+    assert scored.status_code == 200
+
+
+def test_root_redirects_to_docs():
+    """The bare address redirects to the interactive docs."""
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code in (307, 302)
+    assert response.headers["location"] == "/docs"
+
+
+def test_demo_page_or_clear_404():
+    """/demo serves demo_ui/index.html when it exists, and otherwise says it is missing."""
+    response = client.get("/demo")
+    if service.DEMO_PAGE.is_file():
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/html")
+    else:
+        assert response.status_code == 404
+        assert "demo_ui/index.html" in response.json()["detail"]

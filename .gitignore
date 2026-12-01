@@ -62,6 +62,7 @@ yarn-error.log*
 *.safetensors
 *.hef
 *.ncnn.bin
+!ml/models/**/model.pt
 # Video and image datasets
 *.mp4
 *.avi

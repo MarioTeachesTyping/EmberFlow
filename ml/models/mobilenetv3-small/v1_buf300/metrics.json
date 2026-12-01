@@ -1,0 +1,36 @@
+{
+  "run": "v1_buf300",
+  "labels": "frame_labels_v1.parquet",
+  "buffer_s": 300,
+  "best_val_f1": 0.6492019430950728,
+  "best_epoch": 4,
+  "test_frame": {
+    "accuracy": 0.6769441589585474,
+    "precision": 0.6530180021178962,
+    "recall": 0.6719941881583726,
+    "f1": 0.6623702112423917
+  },
+  "test_frame_night": {
+    "accuracy": 0.7992277992277992,
+    "precision": 0.9551282051282052,
+    "recall": 0.6056910569105691,
+    "f1": 0.7412935323383084
+  },
+  "test_fire": {
+    "fires": 79,
+    "detected": 71,
+    "missed": 8,
+    "fires_with_false_alarm": 46,
+    "mean_ttd_min": 8.38943661971831,
+    "median_ttd_min": 5.983333333333333
+  },
+  "args": {
+    "labels": "frame_labels_v1.parquet",
+    "run": "v1_buf300",
+    "epochs": 12,
+    "batch_size": 64,
+    "lr": 0.0003,
+    "size": 224,
+    "workers": 8
+  }
+}
